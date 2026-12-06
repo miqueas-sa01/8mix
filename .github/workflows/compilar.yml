@@ -28,11 +28,18 @@ jobs:
           workspaces: freemix
           cache-on-failure: true
 
-      - name: Parche 8MIX (opcion de depuracion de egui solo en debug)
+      - name: Parches 8MIX
         shell: bash
         working-directory: freemix
         run: |
+          # 1) Opcion de depuracion de egui solo en debug
           sed -i 's/^\(\s*\)style\.debug\.show_interactive_widgets = true;/\1#[cfg(debug_assertions)]\n\1{ style.debug.show_interactive_widgets = true; }/' crates/ui/fm-ui-egui/src/hover_audit.rs
+          # 2) Mas tiempo de espera para que el motor arranque en equipos lentos
+          sed -i 's/^const PEER_WAIT_TIMEOUT: Duration = Duration::from_secs(5);/const PEER_WAIT_TIMEOUT: Duration = Duration::from_secs(60);/; s/^const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);/const CONNECT_TIMEOUT: Duration = Duration::from_secs(30);/' apps/freemix-studio/src/native.rs
+          # 3) Proyecto nuevo en 720p a 25 cuadros
+          sed -i 's/FrameRate::new(60_000, 1_001)/FrameRate::new(25, 1)/; s/VideoDimensions::new(1_920, 1_080)/VideoDimensions::new(1_280, 720)/' apps/freemix-cli/src/app.rs
+          grep -n 'from_secs(60)\|from_secs(30)' apps/freemix-studio/src/native.rs
+          grep -n 'FrameRate::new(25, 1)\|VideoDimensions::new(1_280, 720)' apps/freemix-cli/src/app.rs
           grep -n -B1 'style.debug.show_interactive_widgets' crates/ui/fm-ui-egui/src/hover_audit.rs
 
       - name: Registrar version de FreeMix
@@ -56,13 +63,14 @@ jobs:
         working-directory: freemix
         run: cargo build --release -p freemix-cli 2>&1 | tee "$GITHUB_WORKSPACE/out/log-cli.txt"
 
-      - name: Reunir ejecutables y crear 8MIX.bat
+      - name: Reunir ejecutables y crear lanzadores
         shell: bash
         run: |
           cp freemix/target/release/freemixd.exe "$GITHUB_WORKSPACE/out/"
           cp freemix/target/release/freemix-studio.exe "$GITHUB_WORKSPACE/out/"
           cp freemix/target/release/freemix-cli.exe "$GITHUB_WORKSPACE/out/"
-          printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' 'if not exist "show.freemix" freemix-cli.exe new show.freemix --name 8MIX' 'freemix-studio.exe --project show.freemix --daemon "%~dp0freemixd.exe" --lang es' 'if errorlevel 1 pause' > "$GITHUB_WORKSPACE/out/8MIX.bat"
+          printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' 'if not exist "show.freemix" (' '  freemix-cli.exe new show.freemix --name 8MIX' '  freemix-cli.exe input-replace-solid show.freemix 2 143 40 140 255' ')' 'freemix-studio.exe --project show.freemix --daemon "%~dp0freemixd.exe" --lang es --live-lan-listen 127.0.0.1:8090' 'if errorlevel 1 pause' > "$GITHUB_WORKSPACE/out/8MIX.bat"
+          printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' 'if not exist "show-sim.freemix" freemix-cli.exe new show-sim.freemix --name 8MIX' 'freemix-studio.exe --project show-sim.freemix --daemon "%~dp0freemixd.exe" --lang es' 'if errorlevel 1 pause' > "$GITHUB_WORKSPACE/out/8MIX-simulado.bat"
 
       - name: Publicar resultados
         if: always()
