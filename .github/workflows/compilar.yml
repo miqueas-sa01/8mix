@@ -32,7 +32,7 @@ jobs:
         shell: bash
         working-directory: freemix
         run: |
-          sed -i 's/^\(\s*\)style\.debug\.show_interactive_widgets = true;/\1#[cfg(debug_assertions)]\n\1style.debug.show_interactive_widgets = true;/' crates/ui/fm-ui-egui/src/hover_audit.rs
+          sed -i 's/^\(\s*\)style\.debug\.show_interactive_widgets = true;/\1#[cfg(debug_assertions)]\n\1{ style.debug.show_interactive_widgets = true; }/' crates/ui/fm-ui-egui/src/hover_audit.rs
           grep -n -B1 'style.debug.show_interactive_widgets' crates/ui/fm-ui-egui/src/hover_audit.rs
 
       - name: Registrar version de FreeMix
