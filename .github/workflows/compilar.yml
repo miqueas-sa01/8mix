@@ -1,0 +1,58 @@
+name: Compilar 8MIX (Windows x64)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Rama o commit de FreeMix a compilar"
+        default: "master"
+
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 180
+    steps:
+      - name: Descargar FreeMix
+        uses: actions/checkout@v4
+        with:
+          repository: shixzie/freemix
+          ref: ${{ inputs.ref }}
+          path: freemix
+
+      - name: Instalar Rust 1.97.0
+        uses: dtolnay/rust-toolchain@1.97.0
+
+      - name: Cache de compilacion
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: freemix
+
+      - name: Registrar version de FreeMix
+        shell: bash
+        run: |
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          git -C freemix rev-parse HEAD | tee "$GITHUB_WORKSPACE/out/freemix-commit.txt"
+
+      - name: Compilar motor (freemixd con native-media)
+        shell: bash
+        working-directory: freemix
+        run: cargo build --release -p freemixd --features native-media 2>&1 | tee "$GITHUB_WORKSPACE/out/log-motor.txt"
+
+      - name: Compilar interfaz (freemix-studio)
+        shell: bash
+        working-directory: freemix
+        run: cargo build --release -p freemix-studio 2>&1 | tee "$GITHUB_WORKSPACE/out/log-interfaz.txt"
+
+      - name: Reunir ejecutables
+        shell: bash
+        run: |
+          cp freemix/target/release/freemixd.exe "$GITHUB_WORKSPACE/out/"
+          cp freemix/target/release/freemix-studio.exe "$GITHUB_WORKSPACE/out/"
+
+      - name: Publicar resultados
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 8mix-windows-x64
+          path: out
+          if-no-files-found: warn
