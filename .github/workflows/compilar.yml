@@ -51,11 +51,18 @@ jobs:
         working-directory: freemix
         run: cargo build --release -p freemix-studio 2>&1 | tee "$GITHUB_WORKSPACE/out/log-interfaz.txt"
 
-      - name: Reunir ejecutables
+      - name: Compilar herramienta de proyectos (freemix-cli)
+        shell: bash
+        working-directory: freemix
+        run: cargo build --release -p freemix-cli 2>&1 | tee "$GITHUB_WORKSPACE/out/log-cli.txt"
+
+      - name: Reunir ejecutables y crear 8MIX.bat
         shell: bash
         run: |
           cp freemix/target/release/freemixd.exe "$GITHUB_WORKSPACE/out/"
           cp freemix/target/release/freemix-studio.exe "$GITHUB_WORKSPACE/out/"
+          cp freemix/target/release/freemix-cli.exe "$GITHUB_WORKSPACE/out/"
+          printf '%s\r\n' '@echo off' 'cd /d "%~dp0"' 'if not exist "show.freemix" freemix-cli.exe new show.freemix --name 8MIX' 'freemix-studio.exe --project show.freemix --daemon "%~dp0freemixd.exe" --lang es' 'if errorlevel 1 pause' > "$GITHUB_WORKSPACE/out/8MIX.bat"
 
       - name: Publicar resultados
         if: always()
